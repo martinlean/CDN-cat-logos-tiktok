@@ -1,0 +1,11 @@
+{
+  "name": "cdn-videos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "upload": "node scripts/upload.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}
