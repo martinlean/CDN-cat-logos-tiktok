@@ -5,72 +5,194 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CDN de Vídeos</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
-  h1 { font-size: 1.5rem; }
-  label { display: block; margin: 16px 0 6px; font-weight: 600; }
-  input[type=password], input[type=file] { width: 100%; padding: 8px; box-sizing: border-box; }
-  button { margin-top: 16px; padding: 10px 18px; font-size: 1rem; cursor: pointer; }
-  progress { width: 100%; height: 18px; margin-top: 16px; }
-  .ok { background: #eef8ee; border: 1px solid #9c9; padding: 12px; margin-top: 16px; word-break: break-all; }
-  .err { color: #b00; margin-top: 12px; }
-  li { margin: 8px 0; word-break: break-all; }
-  video { width: 100%; margin-top: 12px; background: #000; }
+  :root {
+    --bg: #0b0d12; --panel: #141821; --panel2: #1b202b; --line: #262c3a;
+    --text: #e8ebf2; --muted: #8b93a7; --accent: #5b8cff; --accent2: #3f6fe6;
+    --ok: #35c48a; --err: #ff6b6b; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  h1 { font-size: 1.35rem; margin: 0; letter-spacing: .2px; }
+  h1 span { color: var(--muted); font-weight: 400; font-size: .95rem; margin-left: 8px; }
+  h2 { font-size: 1rem; margin: 0; }
+  .pw { display: flex; gap: 8px; align-items: center; }
+  input[type=password], input[type=search] {
+    background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+    padding: 9px 12px; border-radius: 8px; font-size: .95rem; outline: none; min-width: 220px;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: .9rem; transition: .15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--accent2); }
+  button.small { padding: 5px 10px; font-size: .8rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+  .drop {
+    border: 2px dashed var(--line); border-radius: var(--radius); padding: 40px 20px; text-align: center;
+    cursor: pointer; transition: .15s; color: var(--muted);
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: rgba(91,140,255,.06); color: var(--text); }
+  .drop strong { color: var(--text); font-size: 1.05rem; display: block; margin-bottom: 4px; }
+  .queue { margin-top: 14px; display: grid; gap: 10px; }
+  .item { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .item .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .item .name { font-weight: 600; word-break: break-all; }
+  .item .st { font-size: .85rem; color: var(--muted); }
+  .item .st.ok { color: var(--ok); } .item .st.err { color: var(--err); }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .link { display: flex; gap: 8px; margin-top: 10px; }
+  .link input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); color: var(--muted); padding: 7px 10px; border-radius: 8px; font-size: .82rem; }
+  .libhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .libhead .tools { display: flex; gap: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .vid { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .vid video { width: 100%; aspect-ratio: 9/16; max-height: 360px; background: #000; object-fit: contain; display: block; }
+  .vid .meta { padding: 10px 12px; display: grid; gap: 8px; }
+  .vid .t { font-size: .85rem; font-weight: 600; word-break: break-all; }
+  .vid .s { font-size: .78rem; color: var(--muted); }
+  .vid .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .empty, .msg { color: var(--muted); text-align: center; padding: 30px 0; }
+  .msg.err { color: var(--err); }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--ok); color: #04140c; font-weight: 600; padding: 9px 16px; border-radius: 8px; transition: .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
-<h1>CDN de Vídeos</h1>
-<p>Envie um vídeo e receba um link público, entregue por CDN, que qualquer pessoa pode abrir.</p>
+<div class="wrap">
+  <header>
+    <h1>CDN de Vídeos <span>links públicos com entrega rápida</span></h1>
+    <div class="pw">
+      <input id="pw" type="password" placeholder="Senha de envio" autocomplete="current-password">
+      <button id="savepw">Entrar</button>
+    </div>
+  </header>
 
-<label for="pw">Senha de envio</label>
-<input id="pw" type="password" autocomplete="current-password">
+  <section class="card">
+    <div id="drop" class="drop">
+      <strong>Arraste vídeos aqui ou clique para escolher</strong>
+      Pode enviar vários de uma vez · até 5 GB cada
+    </div>
+    <input id="file" type="file" accept="video/*" multiple hidden>
+    <div id="queue" class="queue"></div>
+  </section>
 
-<label for="file">Vídeo</label>
-<input id="file" type="file" accept="video/*">
-
-<button id="send">Enviar</button>
-<button id="list">Ver vídeos enviados</button>
-
-<progress id="bar" value="0" max="100" hidden></progress>
-<div id="out"></div>
-<ul id="videos"></ul>
+  <section class="card">
+    <div class="libhead">
+      <h2 id="count">Vídeos enviados</h2>
+      <div class="tools">
+        <input id="search" type="search" placeholder="Buscar pelo nome">
+        <button id="refresh">Atualizar</button>
+      </div>
+    </div>
+    <div id="lib"><div class="empty">Digite a senha e clique em Entrar para ver os vídeos.</div></div>
+  </section>
+</div>
+<div id="toast" class="toast"></div>
 
 <script type="module">
 import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
 
 const $ = (id) => document.getElementById(id);
-const pw = $('pw');
-pw.value = localStorage.getItem('cdnpw') || '';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+const nice = (p) => p.replace(/^videos\//, '').replace(/-[A-Za-z0-9]{30}(\.\w+)$/, '$1');
+let videos = [];
 
-$('send').onclick = async () => {
-  const file = $('file').files[0];
-  $('out').innerHTML = '';
-  if (!file) return ($('out').innerHTML = '<p class="err">Escolha um vídeo.</p>');
-  localStorage.setItem('cdnpw', pw.value);
-  $('bar').hidden = false; $('bar').value = 0;
+$('pw').value = localStorage.getItem('cdnpw') || '';
+
+function toast(t) {
+  $('toast').textContent = t; $('toast').classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 1600);
+}
+async function copy(text, label = 'Link copiado!') {
+  await navigator.clipboard.writeText(text); toast(label);
+}
+window.copyLink = (u) => copy(u);
+window.copyEmbed = (u) => copy(`<video src="${u}" controls playsinline preload="metadata"></video>`, 'Código do player copiado!');
+
+$('savepw').onclick = () => { localStorage.setItem('cdnpw', $('pw').value); load(); };
+$('pw').onkeydown = (e) => e.key === 'Enter' && $('savepw').onclick();
+$('refresh').onclick = load;
+$('search').oninput = render;
+
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = (e) => { send([...e.target.files]); e.target.value = ''; };
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => send([...e.dataTransfer.files].filter((f) => f.type.startsWith('video/'))));
+
+async function send(files) {
+  if (!files.length) return;
+  if (!$('pw').value) return toast('Digite a senha primeiro');
+  localStorage.setItem('cdnpw', $('pw').value);
+  for (const file of files) await sendOne(file);
+  load();
+}
+
+async function sendOne(file) {
+  const el = document.createElement('div');
+  el.className = 'item';
+  el.innerHTML = `<div class="row"><span class="name">${esc(file.name)}</span><span class="st">${mb(file.size)} · enviando 0%</span></div><div class="bar"><i></i></div>`;
+  $('queue').prepend(el);
+  const st = el.querySelector('.st'), bar = el.querySelector('.bar i');
   try {
     const blob = await upload('videos/' + file.name, file, {
       access: 'public',
       handleUploadUrl: '/api/upload',
-      clientPayload: JSON.stringify({ password: pw.value }),
-      multipart: true,
-      onUploadProgress: ({ percentage }) => ($('bar').value = percentage),
+      clientPayload: JSON.stringify({ password: $('pw').value }),
+      multipart: file.size > 50 * 1048576,
+      onUploadProgress: ({ percentage }) => { bar.style.width = percentage + '%'; st.textContent = `${mb(file.size)} · enviando ${Math.round(percentage)}%`; },
     });
-    $('out').innerHTML = `<div class="ok"><b>Pronto! Link público:</b><br>
-      <a href="${blob.url}" target="_blank">${blob.url}</a>
-      <video src="${blob.url}" controls preload="metadata"></video></div>`;
+    bar.style.width = '100%';
+    st.className = 'st ok'; st.textContent = 'Enviado ✓';
+    el.insertAdjacentHTML('beforeend', `<div class="link"><input readonly value="${esc(blob.url)}" onclick="this.select()"><button class="small primary" onclick="copyLink('${esc(blob.url)}')">Copiar link</button></div>`);
+    copy(blob.url, 'Enviado! Link copiado.').catch(() => {});
   } catch (e) {
-    $('out').innerHTML = `<p class="err">Erro: ${e.message}</p>`;
+    st.className = 'st err'; st.textContent = 'Erro: ' + e.message;
+    bar.style.background = 'var(--err)';
   }
-};
+}
 
-$('list').onclick = async () => {
-  const r = await fetch('/api/list', { headers: { 'x-upload-password': pw.value } });
-  const data = await r.json();
-  if (!r.ok) return ($('videos').innerHTML = `<li class="err">${data.error}</li>`);
-  $('videos').innerHTML = data.length
-    ? data.map((v) => `<li><a href="${v.url}" target="_blank">${v.pathname}</a> — ${(v.size / 1048576).toFixed(1)} MB</li>`).join('')
-    : '<li>Nenhum vídeo ainda.</li>';
-};
+async function load() {
+  if (!$('pw').value) return;
+  $('lib').innerHTML = '<div class="msg">Carregando…</div>';
+  const r = await fetch('/api/list', { headers: { 'x-upload-password': $('pw').value } });
+  const data = await r.json().catch(() => ({ error: 'Falha ao carregar' }));
+  if (!r.ok) { $('lib').innerHTML = `<div class="msg err">${esc(data.error)}</div>`; return; }
+  videos = data.sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt));
+  render();
+}
+
+function render() {
+  const q = $('search').value.toLowerCase();
+  const list = videos.filter((v) => v.pathname.toLowerCase().includes(q));
+  $('count').textContent = `Vídeos enviados (${videos.length})`;
+  if (!videos.length) { $('lib').innerHTML = '<div class="empty">Nenhum vídeo ainda.</div>'; return; }
+  if (!list.length) { $('lib').innerHTML = '<div class="empty">Nada encontrado.</div>'; return; }
+  $('lib').innerHTML = '<div class="grid">' + list.map((v) => `
+    <div class="vid">
+      <video src="${esc(v.url)}#t=0.5" controls playsinline preload="metadata"></video>
+      <div class="meta">
+        <div class="t" title="${esc(v.pathname)}">${esc(nice(v.pathname))}</div>
+        <div class="s">${mb(v.size)} · ${new Date(v.uploadedAt).toLocaleString('pt-BR')}</div>
+        <div class="acts">
+          <button class="small primary" onclick="copyLink('${esc(v.url)}')">Copiar link</button>
+          <button class="small" onclick="copyEmbed('${esc(v.url)}')">Copiar player</button>
+          <a href="${esc(v.url)}" target="_blank"><button class="small">Abrir</button></a>
+        </div>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+load();
 </script>
 </body>
 </html>
