@@ -97,7 +97,12 @@
 <div id="toast" class="toast"></div>
 
 <script type="module">
-import { upload } from 'https://esm.sh/@vercel/blob@2.9.0/client';
+// A biblioteca de envio carrega só na hora de enviar: se ela falhar, a senha e a lista continuam funcionando.
+let uploadFn = null;
+async function getUpload() {
+  if (!uploadFn) uploadFn = (await import('https://esm.sh/@vercel/blob@2.9.0/client')).upload;
+  return uploadFn;
+}
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -105,6 +110,9 @@ const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 const nice = (p) => p.replace(/^videos\//, '').replace(/-[A-Za-z0-9]{30}(\.\w+)$/, '$1');
 let videos = [];
 
+// Link com a senha depois do # (ex.: /#senha=XXXX) entra direto, sem digitar. O que vem depois do # não vai ao servidor.
+const fromHash = new URLSearchParams(location.hash.slice(1)).get('senha');
+if (fromHash) { localStorage.setItem('cdnpw', fromHash); history.replaceState(null, '', location.pathname); }
 $('pw').value = localStorage.getItem('cdnpw') || '';
 
 function toast(t) {
@@ -144,6 +152,7 @@ async function sendOne(file) {
   $('queue').prepend(el);
   const st = el.querySelector('.st'), bar = el.querySelector('.bar i');
   try {
+    const upload = await getUpload();
     const blob = await upload('videos/' + file.name, file, {
       access: 'public',
       handleUploadUrl: '/api/upload',
