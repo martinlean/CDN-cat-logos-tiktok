@@ -59,6 +59,8 @@
   .vid .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .empty, .msg { color: var(--muted); text-align: center; padding: 30px 0; }
   .msg.err { color: var(--err); }
+  button.danger { color: var(--err); }
+  button.danger:hover { border-color: var(--err); background: rgba(255,107,107,.08); }
   .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0;
     background: var(--ok); color: #04140c; font-weight: 600; padding: 9px 16px; border-radius: 8px; transition: .2s; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -123,6 +125,19 @@ async function copy(text, label = 'Link copiado!') {
   await navigator.clipboard.writeText(text); toast(label);
 }
 window.copyLink = (u) => copy(u);
+window.delVideo = async (btn) => {
+  const u = btn.dataset.url, name = btn.dataset.name;
+  if (!confirm(`Apagar "${name}" do CDN?\n\nO link para de funcionar em todo lugar onde foi usado (anúncios, catálogos, páginas). Não dá para desfazer.`)) return;
+  const r = await fetch('/api/delete', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-upload-password': $('pw').value },
+    body: JSON.stringify({ urls: [u] }),
+  });
+  const data = await r.json().catch(() => ({ error: 'Falha ao apagar' }));
+  if (!r.ok || !data.deleted?.length) { alert('Não apagou: ' + (data.error || data.failed?.[0]?.error || 'erro')); return; }
+  videos = videos.filter((v) => v.url !== u);
+  render(); toast('Vídeo apagado');
+};
 window.copyEmbed = (u) => copy(`<video src="${u}" controls playsinline preload="metadata"></video>`, 'Código do player copiado!');
 
 $('savepw').onclick = () => { localStorage.setItem('cdnpw', $('pw').value); load(); };
@@ -196,6 +211,7 @@ function render() {
           <button class="small primary" onclick="copyLink('${esc(v.url)}')">Copiar link</button>
           <button class="small" onclick="copyEmbed('${esc(v.url)}')">Copiar player</button>
           <a href="${esc(v.url)}" target="_blank"><button class="small">Abrir</button></a>
+          <button class="small danger" data-url="${esc(v.url)}" data-name="${esc(nice(v.pathname))}" onclick="delVideo(this)">Apagar</button>
         </div>
       </div>
     </div>`).join('') + '</div>';
