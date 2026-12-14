@@ -24,6 +24,7 @@ O token fica em Vercel → Storage → cdn-videos → `.env.local`.
 - `public/index.html`: página de envio e listagem
 - `api/upload.js`: autoriza o envio direto para o Blob (exige a senha)
 - `api/list.js`: lista os vídeos enviados (exige a senha)
+- `api/delete.js`: apaga vídeos (exige a senha; só aceita arquivos da pasta `videos/` deste CDN). Na página, botão **Apagar** em cada vídeo, com confirmação.
 - `scripts/upload.mjs`: envio pelo terminal
 
 ## Usar num site
